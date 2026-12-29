@@ -1,7 +1,7 @@
 <?php
 namespace Svgta\Lib;
 use Svgta\Lib\Exception as Exception;
-use Jose\Component\KeyManagement\JWKFactory;
+//use Jose\Component\KeyManagement\JWKFactory;
 use Jose\Component\Core\JWK;
 use Jose\Component\Core\AlgorithmManager;
 use Jose\Component\Signature\JWSBuilder;
@@ -13,8 +13,8 @@ use Jose\Component\Core\JWKSet;
 use Jose\Component\Signature\JWS;
 use Jose\Component\Encryption\Serializer\JWESerializerManager;
 use Jose\Component\Encryption\Serializer\CompactSerializer as JWECompactSerializer;
-use Jose\Component\Encryption\Compression\CompressionMethodManager;
-use Jose\Component\Encryption\Compression\Deflate;
+//use Jose\Component\Encryption\Compression\CompressionMethodManager;
+//use Jose\Component\Encryption\Compression\Deflate;
 use Jose\Component\Encryption\JWEDecrypter;
 use Jose\Component\Encryption\JWEBuilder;
 use Jose\Component\NestedToken\NestedTokenLoader;
@@ -30,7 +30,7 @@ class JWT
       'P-521' => 'ES512',
     ],
     'oct' => 'HS256',
-    'none' => 'none',
+//    'none' => 'none',
   ];
   private $client_id = null;
   private $endpoint = null;
@@ -57,7 +57,7 @@ class JWT
       'HS384',
       'HS512'
     ],
-    'none' => ['none']
+    //'none' => ['none']
   ];
 
   public static $conv_key_className = [
@@ -74,7 +74,7 @@ class JWT
     'PBES2-HS256+A128KW' => 'PBES2HS256A128KW',
     'PBES2-HS384+A192KW' => 'PBES2HS384A192KW',
     'PBES2-HS512+A256KW' => 'PBES2HS512A256KW',
-    'RSA1_5' => 'RSA15',
+    //'RSA1_5' => 'RSA15',
     'RSA-OAEP' => 'RSAOAEP',
     'RSA-OAEP-256' => 'RSAOAEP256',
   ];
@@ -102,7 +102,7 @@ class JWT
     if(!is_string($payload))
       $payload = json_encode($payload);
     $jwe = $jweBuilder
-      ->create()
+ //     ->create()
       ->withPayload($payload)
       ->withSharedProtectedHeader($encProtectedHeader)
       ->addRecipient($encKey)
@@ -159,17 +159,22 @@ class JWT
       $jwkSetDec = $jwkSet;
     $SigKeySet = Keys::genKeySetForVerif($jwkSet, $client_secret);
     $EncKeySet = Keys::genKeySetForDec($jwkSetDec, $client_secret);
-    $res = $nestedTokenLoader->load($jwe, $EncKeySet, $SigKeySet, $signature);
+    //$res = $nestedTokenLoader->load($jwe, $EncKeySet, $SigKeySet, $signature);
+    $res = $nestedTokenLoader->loadAndVerify($jwe, $EncKeySet, $SigKeySet);
     return [
       'ressource' => $res,
-      'signature' => $signature,
+      'signature' => $res->getSignatureIndex(),
+      'jws' => $res->getJws(),
     ];
   }
 
   public static function decrypt(string $jwt, ?array $jwkSet = null, ?string $client_secret = null): string{
     $jweLoader = self::JWELoader();
     $EncKeySet = Keys::genKeySetForDec($jwkSet, $client_secret);
-    $jwe = $jweLoader->loadAndDecryptWithKeySet($jwt, $EncKeySet, $recipient);
+    //$jwe = $jweLoader->loadAndDecryptWithKeySet($jwt, $EncKeySet, $recipient);
+    $result = $jweLoader->loadAndDecrypt($jwt, $EncKeySet);
+    $jwe = $result->getJwe();
+    $recipient = $result->getRecipientIndex();
     return $jwe->getPayload();
   }
 
@@ -192,7 +197,7 @@ class JWT
   }
 
   private static function JWEBuilder(): JWEBuilder{
-    $compressionMethodManager = new CompressionMethodManager([
+    /*$compressionMethodManager = new CompressionMethodManager([
       new Deflate(),
     ]);
     $jweBuilder = new JWEBuilder(
@@ -200,7 +205,8 @@ class JWT
       self::_JWEAlgoManagerContent(),
       $compressionMethodManager
     );
-    return $jweBuilder;
+    return $jweBuilder;*/
+    return new JWEBuilder(self::_JWEAlgoManagerKey(), self::_JWEAlgoManagerContent());
   }
 
   private static function JWSBuilder(): JWSBuilder{
@@ -234,6 +240,18 @@ class JWT
     return $jwsLoaded;
   }
 
+  private static function _JWEAlgoManager(): AlgorithmManager{
+    $keyEnc = [];
+    foreach(self::$conv_key_className as $k => $v){
+      $class = '\\Jose\\Component\\Encryption\\Algorithm\\KeyEncryption\\' . self::$conv_key_className[$k];
+      $keyEnc[] = new $class();
+    }
+    foreach(self::$conv_enc_className as $k => $v){
+      $class = '\\Jose\\Component\\Encryption\\Algorithm\\ContentEncryption\\' . self::$conv_enc_className[$k];
+      $ContEnc[] = new $class();
+    }
+    return new AlgorithmManager($ContEnc);
+  }
   private static function _JWEAlgoManagerKey(): AlgorithmManager{
     $keyEnc = [];
     foreach(self::$conv_key_className as $k => $v){
@@ -252,7 +270,7 @@ class JWT
   }
 
   private static function JWELoader(): \Jose\Component\Encryption\JWELoader{
-    $keyEncryptionAlgorithmManager = self::_JWEAlgoManagerKey();
+    /*$keyEncryptionAlgorithmManager = self::_JWEAlgoManagerKey();
     $contentEncryptionAlgorithmManager = self::_JWEAlgoManagerContent();
     $compressionMethodManager = new CompressionMethodManager([
       new Deflate(),
@@ -261,7 +279,8 @@ class JWT
       $keyEncryptionAlgorithmManager,
       $contentEncryptionAlgorithmManager,
       $compressionMethodManager
-    );
+    );*/
+    $jweDecrypter = new JWEDecrypter(self::_JWEAlgoManagerKey(), self::_JWEAlgoManagerContent());
     $serializerManager = self::JWESM();
     $jweLoader = new \Jose\Component\Encryption\JWELoader(
       $serializerManager,
@@ -323,7 +342,10 @@ class JWT
 
   public function verifyJWSWithKeysSet(string $jws): void{
     $loader = self::JWSLoader();
-    $res = $loader->loadAndVerifyWithKeySet($jws, $this->JWK, $signature);
+    //$res = $loader->loadAndVerifyWithKeySet($jws, $this->JWK, $signature);
+    $result = $loader->loadAndVerify($jws, $this->JWK);
+    $jws = $result->getJws();
+    $signature = $result->getSignatureIndex();
   }
 
   public static function set_sign_params(string $alg, JWKSet $keySet): self{
@@ -360,7 +382,7 @@ class JWT
     }
 
     $jws = $jwsBuilder
-      ->create()
+//      ->create()
       ->withPayload(json_encode($payload))
       ->addSignature($this->JWK, $options)
       ->build();

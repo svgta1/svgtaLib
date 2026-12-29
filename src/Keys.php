@@ -1,9 +1,10 @@
 <?php
 namespace Svgta\Lib;
 use Svgta\Lib\Exception as Exception;
-use Jose\Component\KeyManagement\JWKFactory;
+//use Jose\Component\KeyManagement\JWKFactory;
 use Jose\Component\Core\JWK;
 use Jose\Component\Core\JWKSet;
+use Svgta\Lib\Utils;
 
 class Keys
 {
@@ -59,14 +60,14 @@ class Keys
   }
 
   public static function getNoneKey(string $use = 'sig'): JWK{
-    return JWKFactory::createNoneKey([
+    return Utils::selfJWKFactory()->none([
       'use' => $use,
       'kid' => 'None',
     ]);
   }
 
   public static function genSecretKey(string $secret, $use = 'sig'): JWK{
-    return JWKFactory::createFromSecret($secret, [
+    return Utils::selfJWKFactory()->fromSecret($secret, [
       'use' => $use,
       'kid' => 'secret'
     ]);
@@ -205,13 +206,13 @@ class Keys
         if(!is_array($cert))
           throw new Exception('Unable to load the certificate.');
         if(isset($cert['pkey']))
-          $privateKey = JWKFactory::createFromKey(
+          $privateKey = Utils::selfJWKFactory()->fromKey(
             $cert['pkey'],
             null,
             $options
           );
         if(isset($cert['cert']))
-          $publicKey = JWKFactory::createFromCertificate(
+          $publicKey = Utils::selfJWKFactory()->fromCertificate(
             $cert['cert'],
             $options
           );
@@ -220,24 +221,24 @@ class Keys
       }
     }
     if(!is_null($this->x509)){
-      $publicKey = JWKFactory::createFromCertificate($this->x509, $options);
+      $publicKey = Utils::selfJWKFactory()->fromCertificate($this->x509, $options);
     }
     if(!is_null($this->private_pem)){
-      $privateKey = JWKFactory::createFromKey(
+      $privateKey = Utils::selfJWKFactory()->fromKey(
         $this->private_pem,
         $this->pemPwd,
         $options
       );
     }
     if(!is_null($this->public_pem)){
-      $publicKey = JWKFactory::createFromKey(
+      $publicKey = Utils::selfJWKFactory()->fromKey(
         $this->public_pem,
         null,
         $options
       );
     }
     if(!is_null($this->secret)){
-      $publicKey = $privateKey = JWKFactory::createFromSecret($this->secret, $options);
+      $publicKey = $privateKey = Utils::selfJWKFactory()->fromSecret($this->secret, $options);
     }
     switch($options['use']){
       case 'sig':

@@ -14,7 +14,7 @@ trait JWTVerifyTrait
     $ressource = $res['ressource'];
     $signId = $res['signature'];
     return [
-      'payload' => json_decode($ressource->getPayload(), TRUE),
+      'payload' => json_decode($ressource->getJws()->getPayload(), TRUE),
       'header' => $ressource->getSignature($signId)->getProtectedHeader()
     ];
   }

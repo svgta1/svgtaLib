@@ -20,13 +20,24 @@ class Utils
       LOG_INFO => "Info",
       LOG_DEBUG => "Debug",
     ];
+    private static $JWKFactory = null;
+
+    public static function selfJWKFactory()
+    {
+      if(is_null(self::$JWKFactory))
+        self::$JWKFactory = new JWKFactory();
+
+      return self::$JWKFactory;
+    }
 
     public static function getCertInfo(string $pem): \stdClass{
-      $key = JWKFactory::createFromCertificate($pem);
+      //$key = JWKFactory::createFromCertificate($pem);
+      $key = self::selfJWKFactory()->fromCertificate($pem);
       return json_decode(json_encode($key));
     }
     public static function getCertInfoFile(string $certPath): \stdClass{
-      $key = JWKFactory::createFromCertificate($certPath);
+      //$key = JWKFactory::createFromCertificate($certPath);
+      $key = self::selfJWKFactory()->fromCertificateFile($certPath);
       return json_decode(json_encode($key));
     }
     public static function ctrlTypeTime(mixed $time): void{
@@ -44,7 +55,8 @@ class Utils
       return $hash;
     }
     public static function genRsaKey(int $len = 2048, array $options = []): array{
-      $pKey = JWKFactory::createRSAKey(
+      //$pKey = JWKFactory::createRSAKey(
+      $pKey = self::selfJWKFactory()->rsa(
         $len,
         $options
       );
@@ -61,7 +73,8 @@ class Utils
       return $ar;
     }
     public static function genEcKey(string $curv = 'P-256', array $options = []): array{
-      $pKey = JWKFactory::createECKey(
+      //$pKey = JWKFactory::createECKey(
+      $pKey = self::selfJWKFactory()->ec(
         $curv,
         $options
       );
