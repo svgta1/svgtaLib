@@ -66,9 +66,10 @@ class Keys
     ]);
   }
 
-  public static function genSecretKey(string $secret, $use = 'sig'): JWK{
+  public static function genSecretKey(string $secret, $use = 'sig', $alg = "PBES2-HS512+A256KW"): JWK{
     return Utils::selfJWKFactory()->fromSecret($secret, [
       'use' => $use,
+      'alg' => $alg,
       'kid' => 'secret'
     ]);
   }

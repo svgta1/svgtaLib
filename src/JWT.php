@@ -94,12 +94,12 @@ class JWT
       'enc' => $encAlg
     ];
     if(!is_null($secret))
-      $encKey = Keys::genSecretKey($secret, 'enc');
+      $encKey = Keys::genSecretKey($secret, 'enc', $keyAlg);
     else
       $encKey = Keys::get_public_key_enc();
     if($encKey->has('kid'))
       $encProtectedHeader['kid'] = $encKey->get('kid');
-    if(!is_string($payload))
+    //if(!is_string($payload))
       $payload = json_encode($payload);
     $jwe = $jweBuilder
  //     ->create()
@@ -168,14 +168,14 @@ class JWT
     ];
   }
 
-  public static function decrypt(string $jwt, ?array $jwkSet = null, ?string $client_secret = null): string{
+  public static function decrypt(string $jwt, ?array $jwkSet = null, ?string $client_secret = null): string|array{
     $jweLoader = self::JWELoader();
     $EncKeySet = Keys::genKeySetForDec($jwkSet, $client_secret);
     //$jwe = $jweLoader->loadAndDecryptWithKeySet($jwt, $EncKeySet, $recipient);
     $result = $jweLoader->loadAndDecrypt($jwt, $EncKeySet);
     $jwe = $result->getJwe();
     $recipient = $result->getRecipientIndex();
-    return $jwe->getPayload();
+    return json_decode($jwe->getPayload(), true);
   }
 
   private static function JWESM(): JWESerializerManager{
